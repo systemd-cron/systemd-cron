@@ -426,17 +426,6 @@ namespace vore {
 	}
 }
 
-namespace vore {
-	namespace {
-		template <class... Ts>
-		struct overload : Ts... {
-			using Ts::operator()...;
-		};
-		template <class... Ts>
-		overload(Ts...) -> overload<Ts...>;
-	}
-}
-
 
 namespace vore {
 	namespace {

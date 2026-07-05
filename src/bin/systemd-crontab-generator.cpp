@@ -9,11 +9,13 @@
 #include <random>
 #include <sys/fsuid.h>
 #include <variant>
-static const constexpr auto key_or_plain = [](auto && lhs, auto && rhs) {
-	static const constexpr auto key =
-	    vore::overload{[](const std::string_view & s) { return s; }, [](const std::pair<std::string_view, std::string_view> & kv) { return kv.first; }};
-	return key(lhs) < key(rhs);
-};
+static constexpr const std::string_view & key_or_plain_key(const std::string_view & s) {
+	return s;
+}
+static constexpr const std::string_view & key_or_plain_key(const std::pair<std::string_view, std::string_view> & kv) {
+	return kv.first;
+}
+static const constexpr auto key_or_plain = [](auto && lhs, auto && rhs) { return key_or_plain_key(lhs) < key_or_plain_key(rhs); };
 
 
 static const constexpr std::uint8_t MINUTES_SET[]  = {0,  1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
@@ -38,7 +40,8 @@ static const constexpr std::string_view ASCII_ALNUM_DASH_UNDERSCORE = "-"
                                                                       "0123456789"
                                                                       "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
                                                                       "_"
-                                                                      "abcdefghijklmnopqrstuvwxyz"sv;  // keep sorted
+                                                                      "abcdefghijklmnopqrstuvwxyz"sv;
+static_assert(std::is_sorted(std::begin(ASCII_ALNUM_DASH_UNDERSCORE), std::end(ASCII_ALNUM_DASH_UNDERSCORE)));
 static constexpr bool is_ascii_alnum_dash_underscore(char c) {
 	return std::binary_search(std::begin(ASCII_ALNUM_DASH_UNDERSCORE), std::end(ASCII_ALNUM_DASH_UNDERSCORE), c);
 }
@@ -49,12 +52,14 @@ static const constexpr std::pair<std::string_view, std::string_view> PART2TIMER[
 #include "part2timer.hpp"
     {"\xFF"sv, ""sv},  // we can't have an empty array (if no mapping set), so this sorts after everything
 };
+static_assert(std::is_sorted(std::begin(PART2TIMER), std::end(PART2TIMER), key_or_plain));
 
 static const constexpr std::pair<std::string_view, std::string_view> CROND2TIMER[] = {
 // kept sorted by Makefile
 #include "crond2timer.hpp"
     {"\xFF"sv, ""sv},  // we can't have an empty array (if no mapping set), so this sorts after everything
 };
+static_assert(std::is_sorted(std::begin(CROND2TIMER), std::end(CROND2TIMER), key_or_plain));
 
 static auto which(const std::string_view & exe, std::optional<std::string_view> paths = {}) -> std::optional<std::string> {
 	if(!paths)
@@ -598,8 +603,8 @@ struct Job {
 	}
 
 	auto generate_schedule_from_period() -> void {
-		static const constexpr std::string_view TIME_UNITS_SET[] = {"daily"sv,         "monthly"sv, "quarterly"sv,
-		                                                            "semi-annually"sv, "weekly"sv,  "yearly"sv};  // keep sorted
+		static const constexpr std::string_view TIME_UNITS_SET[] = {"daily"sv, "monthly"sv, "quarterly"sv, "semi-annually"sv, "weekly"sv, "yearly"sv};
+		static_assert(std::is_sorted(std::begin(TIME_UNITS_SET), std::end(TIME_UNITS_SET)));
 
 		if(auto i = this->period.find_first_not_of('@'); i != std::string::npos)
 			this->period.erase(0, i);
@@ -607,7 +612,6 @@ struct Job {
 			this->period = {};
 		std::transform(std::begin(this->period), std::end(this->period), std::begin(this->period), ::tolower);
 		static const constexpr std::pair<std::string_view, std::string_view> replacements[] = {
-		    // keep sorted
 		    {"1"sv, "daily"sv},
 		    {"30"sv, "monthly"sv},
 		    {"31"sv, "monthly"sv},
@@ -620,6 +624,7 @@ struct Job {
 		    {"boot"sv, "reboot"sv},
 		    {"semiannually"sv, "semi-annually"sv},
 		};
+		static_assert(std::is_sorted(std::begin(TIME_UNITS_SET), std::end(TIME_UNITS_SET), key_or_plain));
 		if(auto itr = vore::binary_find(std::begin(replacements), std::end(replacements), this->period, key_or_plain); itr != std::end(replacements))
 			this->period = itr->second;
 
@@ -1536,7 +1541,8 @@ static auto check(const char * cron_file) -> int {
 		   } else if(!job.period.empty()) {
 			   static const constexpr std::string_view valid_periods[] = {"annually"sv,      "bi-annually"sv,  "biannually"sv, "daily"sv,     "hourly"sv,
 			                                                              "midnight"sv,      "minutely"sv,     "monthly"sv,    "quarterly"sv, "reboot"sv,
-			                                                              "semi-annually"sv, "semiannually"sv, "weekly"sv,     "yearly"sv};  // keep sorted
+			                                                              "semi-annually"sv, "semiannually"sv, "weekly"sv,     "yearly"sv};
+			   static_assert(std::is_sorted(std::begin(valid_periods), std::end(valid_periods)));
 			   if(!std::binary_search(std::begin(valid_periods), std::end(valid_periods), job.period)) {
 				   err = true;
 				   job.log(Log::ERR, "unknown schedule");
