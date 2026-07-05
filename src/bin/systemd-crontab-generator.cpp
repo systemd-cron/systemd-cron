@@ -183,6 +183,7 @@ struct Job {
 	std::optional<std::string_view> user_home;  // 'static
 	uid_t user_uid;
 	gid_t user_gid;
+	bool user_crontab;
 	std::string_view cron_log_namespace;
 	cron_mail_success_t cron_mail_success;
 	cron_mail_format_t cron_mail_format;
@@ -251,6 +252,7 @@ struct Job {
 		this->user            = "root"sv;
 		this->user_uid        = 0;
 		this->user_gid        = 0;
+		this->user_crontab    = false;
 		this->command         = {};
 		this->input_data      = {};
 		this->valid           = true;
@@ -931,6 +933,8 @@ struct Job {
 		std::fputs("[Service]\n", into);
 		{
 			std::fputs("LogExtraFields=CRON_JOB=\"", into);
+			if(this->user_crontab)
+				std::fwrite(this->user.data(), 1, this->user.size(), into), std::fputs("'s crontab ", into);
 			if(this->line[0] != '/')
 				std::fputs("\\\"", into);
 
@@ -1518,7 +1522,10 @@ static auto realmain() -> int {
 
 			auto filename = (std::string{STATEDIR} += '/') += basename;
 			if(!parse_crontab(filename, withuser_t::from_basename, inherit_variables, /*anacrontab=*/false, toplevel_cron_mail_success, toplevel_cron_mail_format,
-			                  [&](auto && job) { generate_timer_unit(job); }))
+			                  [&](auto && job) {
+				                  job.user_crontab = true;
+				                  generate_timer_unit(job);
+			                  }))
 				log(Log::ERR, "%s: %s", filename.c_str(), std::strerror(errno));
 		});
 

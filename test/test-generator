@@ -147,6 +147,9 @@ assert_dat() {  # file content testname
 	              '1 0 anacrussy echo a\%b\%c'                                \
 	              '1 0 anacrussy echo a; cat%b%c\%d'                          > /etc/anacrontab
 
+	if [ -d "$STATEDIR" ]; then
+		echo '@hourly gaming' > "$STATEDIR/gamer"
+	fi
 
 	"$S_C_G" /etc/out || { err=$?; echo "$S_C_G" /etc/out = $err >&2; exit $err; }
 	cd /etc/out || exit
@@ -259,12 +262,20 @@ assert_dat() {  # file content testname
 	assert_key cron-crondtab-dummy-11.service LogExtraFields 'CRON_JOB="\"* * * * * dummy echo a; cat%%b %% c\\%%d%%%%%%%%\""' test_percent+LogExtraFields
 
 	assert_key cron-anacron-anacrussy-626d2e0fd1f5e39a4b4425d53d92559d.service 'ExecStart'     '/bin/sh /etc/out/cron-anacron-anacrussy-626d2e0fd1f5e39a4b4425d53d92559d.sh' test_percent_anacrontab
-	assert_dat cron-anacron-anacrussy-626d2e0fd1f5e39a4b4425d53d92559d.sh      'echo a\%b\%c'                                                                             test_percent_anacrontab
+	assert_dat cron-anacron-anacrussy-626d2e0fd1f5e39a4b4425d53d92559d.sh      'echo a\%b\%c'                                                                                test_percent_anacrontab
 	assert_key cron-anacron-anacrussy-90ac7985e1a331e6fd95807d7fd2bc25.service 'ExecStart'     '/bin/sh /etc/out/cron-anacron-anacrussy-90ac7985e1a331e6fd95807d7fd2bc25.sh' test_percent_anacrontab
-	assert_dat cron-anacron-anacrussy-90ac7985e1a331e6fd95807d7fd2bc25.sh      'echo a; cat%b%c\%d'                                                                       test_percent_anacrontab
+	assert_dat cron-anacron-anacrussy-90ac7985e1a331e6fd95807d7fd2bc25.sh      'echo a; cat%b%c\%d'                                                                          test_percent_anacrontab
+
+	assert_key cron-gamer-gamer-4b88ecfdcbb9a3d58799bb701bad8d77.service Description    '[Cron] "@hourly gaming"'                          test_user_crontab
+	assert_key cron-gamer-gamer-4b88ecfdcbb9a3d58799bb701bad8d77.service LogExtraFields 'CRON_JOB="gamer'\''s crontab \"@hourly gaming\""' test_user_crontab
+	assert_key cron-gamer-gamer-4b88ecfdcbb9a3d58799bb701bad8d77.timer   OnCalendar     'hourly'                                           test_user_crontab
+	assert_dat cron-gamer-gamer-4b88ecfdcbb9a3d58799bb701bad8d77.sh      'gaming'                                                          test_user_crontab
 }
 
 {
+	if [ -d "$STATEDIR" ]; then
+		rm "$STATEDIR"/*
+	fi
 	rm -f /etc/cron.d/* /etc/anacrontab
 	printf '%s\n' 'CRON_MAIL_SUCCESS=always'    \
 	              'CRON_MAIL_FORMAT=nometadata' \
