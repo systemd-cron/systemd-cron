@@ -34,13 +34,13 @@ static const char * const MONTHS_RANGE             = "[jan, dec] or [1, 12]";
 
 static const char * SELF;
 static bool RUN_BY_SYSTEMD;
-static const constexpr std::string_view ASCII_ALNUM = "-"
-                                                      "0123456789"
-                                                      "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-                                                      "_"
-                                                      "abcdefghijklmnopqrstuvwxyz"sv;  // keep sorted
-static constexpr bool is_ascii_alnum(char c) {
-	return std::binary_search(std::begin(ASCII_ALNUM), std::end(ASCII_ALNUM), c);
+static const constexpr std::string_view ASCII_ALNUM_DASH_UNDERSCORE = "-"
+                                                                      "0123456789"
+                                                                      "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+                                                                      "_"
+                                                                      "abcdefghijklmnopqrstuvwxyz"sv;  // keep sorted
+static constexpr bool is_ascii_alnum_dash_underscore(char c) {
+	return std::binary_search(std::begin(ASCII_ALNUM_DASH_UNDERSCORE), std::end(ASCII_ALNUM_DASH_UNDERSCORE), c);
 }
 
 
@@ -537,7 +537,8 @@ struct Job {
 
 	// decode & validate
 	auto decode() -> void {
-		this->jobid.erase(std::remove_if(std::begin(this->jobid), std::end(this->jobid), [](char c) { return !is_ascii_alnum(c); }), std::end(this->jobid));
+		this->jobid.erase(std::remove_if(std::begin(this->jobid), std::end(this->jobid), [](char c) { return !is_ascii_alnum_dash_underscore(c); }),
+		                  std::end(this->jobid));
 		this->decode_command();
 	}
 
@@ -1380,7 +1381,7 @@ static auto is_backup(const char * path, const std::string_view & name) -> bool 
 
 	bool backup = name == "0anacron"sv || name == "anacron"sv;
 	if(USE_DEBIAN_BASENAME_FILTER)
-		backup = backup || !std::all_of(std::begin(name), std::end(name), is_ascii_alnum);
+		backup = backup || !std::all_of(std::begin(name), std::end(name), is_ascii_alnum_dash_underscore);
 	else
 		backup = backup || name.starts_with('.') || name.ends_with('~') || name.find(".dpkg-"sv) != std::string_view::npos ||
 		         name.find(".rpm"sv) != std::string_view::npos;
