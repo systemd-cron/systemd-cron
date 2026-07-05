@@ -1,4 +1,4 @@
-v2.8.2 : 2026-06-xx
+v2.8.2 : 2026-07-05
 
    [adetiste]
    Fix: potentially weird owner of new user crontabs after crontab(1) -u as root
@@ -11,6 +11,8 @@ v2.8.2 : 2026-06-xx
    Fix:     when installing crontab as root, set file ownership better
    Fix:     markup in systemd.cron(7)
    Clarify: mention other CRON_ variables in crontab(5) inheritance rules
+   Fix:     user cronjob mail Subject:s start with "$USER's crontab " again
+            (removed mistakenly in v2.8.1)
 
 v2.8.1 : 2026-05-27
 
