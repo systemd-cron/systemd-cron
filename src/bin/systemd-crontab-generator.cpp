@@ -92,6 +92,10 @@ static auto systemd_bool_false(const std::string_view & string) -> bool {
 	       !strncasecmp(string.data(), "no", string.size()) ||  //
 	       !strncasecmp(string.data(), "false", string.size());
 }
+// systemd.service(5), ExecStart=, Table 1. Special executable prefixes
+static auto systemd_is_special_exec_prefix(const std::string_view & word) -> bool {
+	return !word.empty() && "!+-:@"sv.find(word[0]) != std::string_view::npos;
+}
 
 enum class Log : std::uint8_t { EMERG, ALERT, CRIT, ERR, WARNING, NOTICE, INFO, DEBUG };
 // there could be an IGNORE level for logging the .placeholder
@@ -810,7 +814,7 @@ struct Job {
 			if(this->user_gid)
 				setfsgid(gid);
 
-			if(!statres && S_ISREG(sb.st_mode))
+			if(!statres && S_ISREG(sb.st_mode) && !systemd_is_special_exec_prefix(this->execstart))
 				return {};
 		}
 
