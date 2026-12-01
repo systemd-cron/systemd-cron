@@ -38,18 +38,26 @@ assert_dat() {  # file content testname
 }
 
 {
-	mkdir -p /etc/home/dummy
+	mkdir -p /etc/home/dummy /etc/+/bin
 	> /etc/a%b%c
 	> /etc/home/dummy/a%b%c
+	ln -s /bin/true /etc/+/bin/
+	ln -s /bin/true /etc/+/bin/dash
+	ln -s /bin/true /etc/+/bin/false
 	echo 'dummy:x:12:34:dummy:/etc/home/dummy:/bin/sh' > /etc/passwd
 
 	mkdir /etc/cron.d
 	printf '%s\n' '# test_no_scriptlet'                                       \
-	              '@daily dummy /bin/true'                                    \
+	              '@daily dummy  /bin/true'                                   \
+	              '@daily dummy +/bin/true'                                   \
 	                                                                          \
 	              '# test_period_basic'                                       \
 	              'SHELL=/bin/dash -x'                                        \
 	              '@daily dummy true'                                         \
+	              'SHELL = +/bin/dash -x'                                     \
+	              '@daily dummy false'                                        \
+	              'SHELL=/bin/true ; +/bin/dash -x'                           \
+	              '@daily dummy echo gaming'                                  \
 	              'SHELL=/bin/sh'                                             \
 	                                                                          \
 	              '# test_userpath_expansion'                                 \
@@ -151,14 +159,26 @@ assert_dat() {  # file content testname
 		echo '@hourly gaming' > "$STATEDIR/gamer"
 	fi
 
+	cd /etc
 	"$S_C_G" /etc/out || { err=$?; echo "$S_C_G" /etc/out = $err >&2; exit $err; }
 	cd /etc/out || exit
 	assert_key cron-crontab-dummy-e0b1d8dd8cff486372199f7c71b842d1.timer   'OnCalendar' 'daily'         test_no_scriptlet
 	assert_key cron-crontab-dummy-e0b1d8dd8cff486372199f7c71b842d1.service 'ExecStart'  '/bin/true'     test_no_scriptlet
 
+	assert_key cron-crontab-dummy-ffed6f4832a098b3cfee8bd60bb76139.timer   'OnCalendar' 'daily'         test_no_scriptlet+
+	assert_key cron-crontab-dummy-ffed6f4832a098b3cfee8bd60bb76139.service 'ExecStart'  '+/bin/true'    test_no_scriptlet+
+
 	assert_key cron-crontab-dummy-d441f91bec8513ca5d4aa275d61ba4d5.timer   'OnCalendar' 'daily'                                                                        test_period_basic
 	assert_key cron-crontab-dummy-d441f91bec8513ca5d4aa275d61ba4d5.service 'ExecStart'  '/bin/dash -x /etc/out/cron-crontab-dummy-d441f91bec8513ca5d4aa275d61ba4d5.sh' test_period_basic
 	assert_dat cron-crontab-dummy-d441f91bec8513ca5d4aa275d61ba4d5.sh      'true'                                                                                      test_period_basic
+
+	assert_key cron-crontab-dummy-ed4428670304de2d2ad4b4dd0bc994e2.timer   'OnCalendar' 'daily'                                                                         test_period_basic+
+	assert_key cron-crontab-dummy-ed4428670304de2d2ad4b4dd0bc994e2.service 'ExecStart'  '+/bin/dash -x /etc/out/cron-crontab-dummy-ed4428670304de2d2ad4b4dd0bc994e2.sh' test_period_basic+
+	assert_dat cron-crontab-dummy-ed4428670304de2d2ad4b4dd0bc994e2.sh      'false'                                                                                      test_period_basic+
+
+	assert_key cron-crontab-dummy-cbdc25b95c2fba99b838ff02c21d7669.timer   'OnCalendar' 'daily'                                                                                     test_period_basic++
+	assert_key cron-crontab-dummy-cbdc25b95c2fba99b838ff02c21d7669.service 'ExecStart'  '/bin/true ; +/bin/dash -x /etc/out/cron-crontab-dummy-cbdc25b95c2fba99b838ff02c21d7669.sh' test_period_basic++
+	assert_dat cron-crontab-dummy-cbdc25b95c2fba99b838ff02c21d7669.sh      'echo gaming'                                                                                            test_period_basic++
 
 	assert_key cron-crontab-dummy-de72613675650ff5241aa33a51102b29.service 'ExecStart'  '/bin/sh /etc/out/cron-crontab-dummy-de72613675650ff5241aa33a51102b29.sh' test_userpath_expansion
 	assert_dat cron-crontab-dummy-de72613675650ff5241aa33a51102b29.sh      '/etc/home/dummy/fake >/dev/null'                                                      test_userpath_expansion
