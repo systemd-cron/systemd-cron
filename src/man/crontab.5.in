@@ -18,7 +18,7 @@
 .\"
 .\" $Id: crontab.5,v 2.4 1994/01/15 20:43:43 vixie Exp $
 .\"
-.Dd 2026-05-21
+.Dd 2026-12-01
 .Dt CRONTAB 5
 .Os systemd-cron @version@
 .
@@ -542,6 +542,18 @@ If a task needs to be run in a specific period of time that cannot be represente
 the best approach would be to have the job itself check the
 date and time information and continue execution only if the current time
 matches the desired one.
+.Pp
+.Sy SHELL
+may not contain a
+.Sy ;\&
+or start with any of
+.Sy !\& , + , - , :\& ,
+or
+.Sy @ .
+.Xr systemd-crontab-generator 8
+logs every instance and uses
+.Pa /bin/sh
+instead.
 .Pp
 .Xr systemd-crontab-generator 8
 doesn't support the following Vixie Cron features:

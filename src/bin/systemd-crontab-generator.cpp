@@ -347,8 +347,13 @@ struct Job {
 			} else {
 				// $CRON_INHERIT_VARIABLES handled externally
 
-				if(k == "SHELL"sv)
-					this->shell = v;
+				if(k == "SHELL"sv) {
+					if(systemd_is_special_exec_prefix(v) || v.find(';') != std::string_view::npos) {
+						this->log(Log::WARNING, "dangerous SHELL=%.*s: using /bin/sh instead", FORMAT_SV(v));
+						this->shell = "/bin/sh"sv;
+					} else
+						this->shell = v;
+				}
 
 				if(k == "TZ"sv || k == "CRON_TZ"sv) {
 					auto tz = v;
