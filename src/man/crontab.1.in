@@ -103,7 +103,7 @@ Only root can do this, and they should be careful about using
 without this option \(em the current user is determined by
 .Pf $ Ev LOGNAME ,
 .Pf $ Ev USER ,
-.Pf $ Ev LNAME
+.Pf $ Ev LNAME ,
 .Pf $ Ev USERNAME ,
 and only then by the real UID!
 .El
