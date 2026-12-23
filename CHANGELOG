@@ -1,3 +1,12 @@
+v2.8.3 : 2026-12-23
+
+   [наб]
+   Security Fix: SHELL= starting with a systemd special executable
+                 prefix (!+-:@) or containing a ';' (starting a second
+                 ExecStart= command), are now refused.
+
+   Thanks to Özgün Kültekin for the SHELL= report. A CVE is pending.
+
 v2.8.2 : 2026-07-05
 
    [adetiste]
