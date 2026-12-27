@@ -1,3 +1,5 @@
-f /dev/shm/systemd-cron.loadavg_dam        0644 root root
-f /dev/shm/systemd-cron.throttle_group     0644 root root
+f /dev/shm/systemd-cron.loadavg_dam        0664 root crontab
+f /dev/shm/systemd-cron.throttle_group     0664 root crontab
 z @libexecdir@/systemd-cron/crontab_setgid 2755 root crontab
+z @libexecdir@/systemd-cron/loadavg_dam    2755 root crontab
+z @libexecdir@/systemd-cron/throttle_group 2755 root crontab

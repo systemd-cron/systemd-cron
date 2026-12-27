@@ -1016,7 +1016,7 @@ struct Job {
 			if(!UPTIME || this->boot_delay > *UPTIME)
 				std::fprintf(into, "ExecStartPre=-%s %zu\n", BOOT_DELAY, this->boot_delay), have_startpre = true;
 		if(!this->cron_batch_throttle_group.empty() || !this->cron_batch_loadavg_below.empty()) {
-			std::fprintf(into, "ExecStartPre=!%s", this->cron_batch_throttle_group.empty() ? LOADAVG_DAM : THROTTLE_GROUP);
+			std::fprintf(into, "ExecStartPre=%s", this->cron_batch_throttle_group.empty() ? LOADAVG_DAM : THROTTLE_GROUP);
 			for(auto && arg : {this->cron_batch_throttle_group, this->cron_batch_loadavg_below})
 				if(!arg.empty())
 					std::fputc(' ', into), exec_argument_write(arg, into);
