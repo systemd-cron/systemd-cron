@@ -33,7 +33,8 @@ namespace {
 		}
 
 		static auto map(const char * self, shm_t *& shm) -> int {
-			vore::file::fd<false> shm_f{shm_open("/" SHMEM_FILE, O_RDWR | O_CREAT, 0644)};
+			// created by tmpfiles.d. no O_CREAT: we run as the job's user, who mustn't own it
+			vore::file::fd<false> shm_f{shm_open("/" SHMEM_FILE, O_RDWR, 0)};
 			if(shm_f == -1)
 				return std::fprintf(stderr, "%s: %s: %s\n", self, "/" SHMEM_FILE, std::strerror(errno)), 1;
 
