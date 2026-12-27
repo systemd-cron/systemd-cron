@@ -513,4 +513,32 @@ test_test_crontab_common
 	grep -l "$cr" ./*.service ./*.timer && { err=1; echo "carriage-return: \\r in generated unit" >&2; }
 }
 
+{
+	printf '%s\n' 'SHELL=/bin/dash -x'   '1 2 3 4 5 dummy echo 0'             \
+	              'SHELL=dash'           '1 2 3 4 5 dummy echo 1'             \
+	              'SHELL=9sh'            '1 2 3 4 5 dummy echo 2'             \
+	              'SHELL=_sh'            '1 2 3 4 5 dummy echo 3'             \
+	              'SHELL="/bin/dash" -x' '1 2 3 4 5 dummy echo 4'             \
+	              "SHELL='/bin/dash' -x" '1 2 3 4 5 dummy echo 5'             \
+	              'SHELL=|+/bin/dash'    '1 2 3 4 5 dummy echo 6'             \
+	              "SHELL='+'/bin/dash"   '1 2 3 4 5 dummy echo 7'             \
+	              'SHELL=\x2b/bin/dash'  '1 2 3 4 5 dummy echo 8'             \
+	              'SHELL=./dash'         '1 2 3 4 5 dummy echo 9'             \
+	              'SHELL='               '1 2 3 4 5 dummy echo 10'            \
+	              'SHELL=dash ; +/bin/a' '1 2 3 4 5 dummy echo 11'            > /etc/crontab
+
+	"$S_C_G" /etc/out-shell || { err=$?; echo "$S_C_G" /etc/out-shell = $err >&2; exit $err; }
+	cd /etc/out-shell || exit
+
+	assert_key cron-crontab-dummy-0.service 'ExecStart' '/bin/dash -x /etc/out-shell/cron-crontab-dummy-0.sh'   shell-absolute
+	assert_key cron-crontab-dummy-1.service 'ExecStart' 'dash /etc/out-shell/cron-crontab-dummy-1.sh'           shell-bare-name
+	assert_key cron-crontab-dummy-2.service 'ExecStart' '9sh /etc/out-shell/cron-crontab-dummy-2.sh'            shell-digit
+	assert_key cron-crontab-dummy-3.service 'ExecStart' '_sh /etc/out-shell/cron-crontab-dummy-3.sh'            shell-underscore
+	assert_key cron-crontab-dummy-4.service 'ExecStart' '"/bin/dash" -x /etc/out-shell/cron-crontab-dummy-4.sh' shell-double-quoted
+	assert_key cron-crontab-dummy-5.service 'ExecStart' "'/bin/dash' -x /etc/out-shell/cron-crontab-dummy-5.sh" shell-single-quoted
+	for i in 6 7 8 9 10 11; do
+		assert_key cron-crontab-dummy-$i.service 'ExecStart' "/bin/sh /etc/out-shell/cron-crontab-dummy-$i.sh"  shell-refused-$i
+	done
+}
+
 exit $err

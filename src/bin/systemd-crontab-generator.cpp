@@ -102,6 +102,18 @@ static auto systemd_is_special_exec_prefix(const std::string_view & word) -> boo
 	return !word.empty() && "!+-:@"sv.find(word[0]) != std::string_view::npos;
 }
 
+// SHELL= is written at the start of ExecStart=. Only accept what can start a path or a program name:
+// systemd's special prefixes, and the quotes and escapes that could hide them, are all something else.
+// ; would start a second command.
+static auto is_safe_shell(const std::string_view & shell) -> bool {
+	if(shell.empty() || shell.find(';') != std::string_view::npos || has_cr(shell))
+		return false;
+	auto c = shell[0];
+	if(c == '"' || c == '\'')  // SHELL="/bin/bash" -x: fine if what systemd unquotes is a path
+		return shell.size() > 1 && shell[1] == '/';
+	return c == '/' || c == '_' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+}
+
 enum class Log : std::uint8_t { EMERG, ALERT, CRIT, ERR, WARNING, NOTICE, INFO, DEBUG };
 // there could be an IGNORE level for logging the .placeholder
 // with a priority even lower than DEBUG only log to stdout
@@ -359,7 +371,7 @@ struct Job {
 				// $CRON_INHERIT_VARIABLES handled externally
 
 				if(k == "SHELL"sv) {
-					if(systemd_is_special_exec_prefix(v) || v.find(';') != std::string_view::npos || has_cr(v)) {
+					if(!is_safe_shell(v)) {
 						this->log(Log::WARNING, "dangerous SHELL=%.*s: using /bin/sh instead", FORMAT_SV(v));
 						this->shell = "/bin/sh"sv;
 					} else

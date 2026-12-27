@@ -551,12 +551,12 @@ and
 settings with one in the value, are ignored.
 .Pp
 .Sy SHELL
-may not contain a
-.Sy ;\&
-or start with any of
-.Sy !\& , + , - , :\& ,
-or
-.Sy @ .
+must start with a
+.Sy /
+(which may follow a quote), an ASCII letter, a digit, or a
+.Sy _ ,
+and may not contain a
+.Sy ;\& .
 .Xr systemd-crontab-generator 8
 logs every instance and uses
 .Pa /bin/sh
