@@ -1,9 +1,24 @@
+v2.8.4 : 2026-12-27
+
+   [MarcSN311]
+   Security Fix: whitelist allowed SHELL= characters instead
+                 of blacklisting the handfull that were given a special
+                 meaning by systemd as of today.
+                 GHSA-g5j2-vfqh-55gw
+   Security Fix: take special care when a submitted crontab contains a \r or ';'
+                 GHSA-jxrm-mfc9-mp4m, GHSA-p3p2-r8r4-fh72, GHSA-9g79-479q-36gv
+
+   Thanks to Marc Schulz-Narres for the report and the patch.
+
+GHSA-h62c-x68c-f8rv
+
 v2.8.3 : 2026-12-23
 
    [наб]
    Security Fix: SHELL= starting with a systemd special executable
                  prefix (!+-:@) or containing a ';' (starting a second
                  ExecStart= command), are now refused.
+                 GHSA-23r2-8j26-c552
 
    Thanks to Özgün Kültekin for the SHELL= report. A CVE is pending.
 
