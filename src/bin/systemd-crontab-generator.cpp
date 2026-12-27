@@ -92,6 +92,11 @@ static auto systemd_bool_false(const std::string_view & string) -> bool {
 	       !strncasecmp(string.data(), "no", string.size()) ||  //
 	       !strncasecmp(string.data(), "false", string.size());
 }
+// systemd ends unit file lines at \r as well as \n, so a \r must never be copied into a unit:
+// the rest of the value would be parsed as a new directive
+static auto has_cr(const std::string_view & string) -> bool {
+	return string.find('\r') != std::string_view::npos;
+}
 // systemd.service(5), ExecStart=, Table 1. Special executable prefixes
 static auto systemd_is_special_exec_prefix(const std::string_view & word) -> bool {
 	return !word.empty() && "!+-:@"sv.find(word[0]) != std::string_view::npos;
@@ -294,6 +299,12 @@ struct Job {
 		this->cron_mail_success = default_cron_mail_success;
 		this->cron_mail_format  = default_cron_mail_format;
 		for(auto && [k, v] : environment) {
+			// these are copied into the unit verbatim, and are never valid with a \r
+			if((k == "CRON_LOG_NAMESPACE"sv || k == "CRON_BATCH_LOADAVG_BELOW"sv || k == "CRON_BATCH_THROTTLE_GROUP"sv) && has_cr(v)) {
+				this->log(Log::WARNING, "ignoring %.*s with carriage return", FORMAT_SV(k));
+				continue;
+			}
+
 			if(k == "PERSISTENT"sv)
 				this->persistent = systemd_bool(v);
 			else if(k == "CRON_UNIQUE_UNITS"sv)
@@ -348,7 +359,7 @@ struct Job {
 				// $CRON_INHERIT_VARIABLES handled externally
 
 				if(k == "SHELL"sv) {
-					if(systemd_is_special_exec_prefix(v) || v.find(';') != std::string_view::npos) {
+					if(systemd_is_special_exec_prefix(v) || v.find(';') != std::string_view::npos || has_cr(v)) {
 						this->log(Log::WARNING, "dangerous SHELL=%.*s: using /bin/sh instead", FORMAT_SV(v));
 						this->shell = "/bin/sh"sv;
 					} else
@@ -361,7 +372,7 @@ struct Job {
 						tz.remove_prefix(1);
 					if(tz.empty())
 						this->timezone = {};
-					else if(!access(("/usr/share/zoneinfo/"s += tz).c_str(), F_OK))
+					else if(!has_cr(tz) && !access(("/usr/share/zoneinfo/"s += tz).c_str(), F_OK))
 						this->timezone = tz;
 				}
 
@@ -819,7 +830,7 @@ struct Job {
 			if(this->user_gid)
 				setfsgid(gid);
 
-			if(!statres && S_ISREG(sb.st_mode) && !systemd_is_special_exec_prefix(this->execstart))
+			if(!statres && S_ISREG(sb.st_mode) && !systemd_is_special_exec_prefix(this->execstart) && !has_cr(this->execstart))
 				return {};
 		}
 
@@ -855,6 +866,8 @@ struct Job {
 						escaped->append(buf, std::sprintf(buf, "\\x%02hhx", byte));
 					break;
 				default:
+					if(desc.front() == '\r')  // ends the line in systemd units, output byte as \xXX
+						goto hex;
 					if(desc.front() == '%') {  // % is special in systemd units, %% is literal
 						if(!escaped)
 							escaped = &this->line_description.emplace<std::string>(this->line.substr(0, this->line.size() - desc.size()));
@@ -1148,7 +1161,11 @@ static auto environment_write(const std::map<std::string_view, std::string_view>
 			std::fputc('"', into);
 		std::fwrite(k.data(), 1, k.size(), into);
 		std::fputc('=', into);
-		std::fwrite(v.data(), 1, v.size(), into);
+		for(auto c : v)
+			if(c == '\r')
+				std::fputs("\\r", into);
+			else
+				std::fputc(c, into);
 		if(quote)
 			std::fputc('"', into);
 	}
@@ -1216,6 +1233,10 @@ static auto parse_crontab(std::string_view filename, withuser_t withuser, std::m
 		}
 		j.decode();
 		j.generate_schedule();
+		if(has_cr(j.user) || has_cr(j.schedule)) {
+			j.log(Log::ERR, "carriage return in user or schedule");
+			j.valid = false;
+		}
 		cbk(j);
 	}
 	if(preview_env) {

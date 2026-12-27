@@ -543,6 +543,13 @@ the best approach would be to have the job itself check the
 date and time information and continue execution only if the current time
 matches the desired one.
 .Pp
+Carriage returns are preserved in commands and environment variables.
+Jobs with one in the schedule or user, and
+.Sy SHELL , TZ , CRON_LOG_NAMESPACE , CRON_BATCH_LOADAVG_BELOW ,
+and
+.Sy CRON_BATCH_THROTTLE_GROUP
+settings with one in the value, are ignored.
+.Pp
 .Sy SHELL
 may not contain a
 .Sy ;\&

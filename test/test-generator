@@ -473,4 +473,44 @@ test_test_crontab_common
 	cmp /etc/heniek.tr cron-crontab-heniek-0.sh || { err=1; echo "heniek's-invalid-and-truncated-copied-verbatim" >&2; }
 }
 
+{
+	# systemd treats \r as a line terminator: it must be escaped or refused, but still reach the job
+	cr="$(printf '\r')"
+	> "/etc/home/dummy/prog${cr}User=root"
+	printf '%b\n' 'CRLF=yes\r'                                               \
+	              'VAR=a\rUser=root'                                         \
+	              'SPC=a b\rUser=root'                                       \
+	              'TZ=../../../etc/home/dummy/prog\rUser=root'               \
+	              'CRON_LOG_NAMESPACE=ns\rUser=root'                         \
+	              'CRON_BATCH_LOADAVG_BELOW=1\rUser=root'                    \
+	              'CRON_BATCH_THROTTLE_GROUP=g\rUser=root'                   \
+	              '1 2 3 4 5 dummy echo crlf\r'                              \
+	              '1 2 3 4 5 dummy echo job\rUser=root %in\rput'             \
+	              '1 2 3 4 5 dummy /etc/home/dummy/prog\rUser=root'          \
+	              '@daily\rUser=root dummy echo schedule'                    \
+	              'SHELL=/bin/dash\rUser=root'                               \
+	              '1 2 3 4 5 dummy echo shell'                               > /etc/crontab
+
+	"$S_C_G" /etc/out-cr || { err=$?; echo "$S_C_G" /etc/out-cr = $err >&2; exit $err; }
+	cd /etc/out-cr || exit
+
+	for i in 0 1 2; do
+		assert_key cron-crontab-dummy-$i.service 'User'         'dummy'                                            carriage-return-$i
+		assert_key cron-crontab-dummy-$i.service 'ExecStart'    "/bin/sh /etc/out-cr/cron-crontab-dummy-$i.sh"     carriage-return-$i
+		assert_ney cron-crontab-dummy-$i.service 'LogNamespace'                                                    carriage-return-$i
+		assert_ney cron-crontab-dummy-$i.service 'ExecStartPre'                                                    carriage-return-$i
+		assert_key cron-crontab-dummy-$i.timer   'OnCalendar'   'Fri *-4-3 2:1:00'                                 carriage-return-$i
+	done
+	assert_key cron-crontab-dummy-3.service 'ExecStart' '/bin/sh /etc/out-cr/cron-crontab-dummy-3.sh' carriage-return-shell
+	grep '^Environment=' cron-crontab-dummy-0.service | grep -qF 'VAR=a\rUser=root'     || { err=1; echo "carriage-return: VAR not escaped" >&2; }
+	grep '^Environment=' cron-crontab-dummy-0.service | grep -qF '"SPC=a b\rUser=root"' || { err=1; echo "carriage-return: SPC not escaped" >&2; }
+	assert_key cron-crontab-dummy-1.service 'Description'       '[Cron] "1 2 3 4 5 dummy echo job\x0dUser=root %%in\x0dput"'  carriage-return
+	assert_key cron-crontab-dummy-1.service 'StandardInputData' "$(printf 'in\rput' | base64)"                                carriage-return
+	assert_dat cron-crontab-dummy-0.sh      'echo crlf'                                                                       carriage-return
+	assert_dat cron-crontab-dummy-1.sh      "echo job${cr}User=root"                                                          carriage-return
+	assert_dat cron-crontab-dummy-2.sh      "/etc/home/dummy/prog${cr}User=root"                                              carriage-return
+	grep -l 'echo schedule' ./*.service && { err=1; echo "carriage-return: job with \\r in schedule generated" >&2; }
+	grep -l "$cr" ./*.service ./*.timer && { err=1; echo "carriage-return: \\r in generated unit" >&2; }
+}
+
 exit $err
