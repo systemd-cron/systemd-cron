@@ -1,3 +1,11 @@
+v2.8.5: 2026-12-27
+
+   [MarcSN311]
+   Security Fix: Escape CRON_BATCH_*= values in ExecStartPre=
+                 Run loadavg_dam and throttle_group setgid instead of as root
+                 GHSA-p3p2-r8r4-fh72
+   Thanks to Marc Schulz-Narres for the patch.
+
 v2.8.4 : 2026-12-27
 
    [MarcSN311]
