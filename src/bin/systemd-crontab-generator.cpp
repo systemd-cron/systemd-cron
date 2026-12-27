@@ -372,8 +372,8 @@ struct Job {
 
 				if(k == "SHELL"sv) {
 					if(!is_safe_shell(v)) {
-						this->log(Log::WARNING, "dangerous SHELL=%.*s: using /bin/sh instead", FORMAT_SV(v));
-						this->shell = "/bin/sh"sv;
+						this->log(Log::ERR, "unsupported SHELL=%.*s", FORMAT_SV(v));
+						this->valid = false;
 					} else
 						this->shell = v;
 				}

@@ -544,8 +544,10 @@ date and time information and continue execution only if the current time
 matches the desired one.
 .Pp
 Carriage returns are preserved in commands and environment variables.
-Jobs with one in the schedule or user, and
-.Sy SHELL , TZ , CRON_LOG_NAMESPACE , CRON_BATCH_LOADAVG_BELOW ,
+Jobs with one in the schedule, user, or
+.Sy SHELL ,
+and
+.Sy TZ , CRON_LOG_NAMESPACE , CRON_BATCH_LOADAVG_BELOW ,
 and
 .Sy CRON_BATCH_THROTTLE_GROUP
 settings with one in the value, are ignored.
@@ -558,9 +560,11 @@ must start with a
 and may not contain a
 .Sy ;\& .
 .Xr systemd-crontab-generator 8
-logs every instance and uses
-.Pa /bin/sh
-instead.
+logs jobs with any other
+.Sy SHELL
+and doesn't run them, and
+.Xr crontab 1
+refuses to install them.
 .Pp
 .Xr systemd-crontab-generator 8
 doesn't support the following Vixie Cron features:
