@@ -97,6 +97,13 @@ static auto systemd_bool_false(const std::string_view & string) -> bool {
 static auto has_cr(const std::string_view & string) -> bool {
 	return string.find('\r') != std::string_view::npos;
 }
+static auto trim(std::string_view string) -> std::string_view {
+	while(!string.empty() && std::isspace(string.front()))
+		string.remove_prefix(1);
+	while(!string.empty() && std::isspace(string.back()))
+		string.remove_suffix(1);
+	return string;
+}
 // systemd.service(5), ExecStart=, Table 1. Special executable prefixes
 static auto systemd_is_special_exec_prefix(const std::string_view & word) -> bool {
 	return !word.empty() && "!+-:@"sv.find(word[0]) != std::string_view::npos;
@@ -145,6 +152,7 @@ template <class T, class V>
 static auto parse_period(const std::string_view & value, const V & values, std::set<T> & into, bool & raw_for_schedule,
                          std::size_t (*mapping)(const std::string_view &, bool &, bool), std::size_t base) -> std::optional<const char *>;
 static auto environment_write(const std::map<std::string_view, std::string_view> & env, FILE * into) -> void;
+static auto exec_argument_write(const std::string_view & arg, FILE * into) -> void;
 
 
 enum class withuser_t : std::uint8_t {
@@ -342,9 +350,9 @@ struct Job {
 			} else if(k == "BATCH"sv)
 				this->batch = systemd_bool(v);
 			else if(k == "CRON_BATCH_LOADAVG_BELOW"sv)
-				this->cron_batch_loadavg_below = v;
+				this->cron_batch_loadavg_below = trim(v);
 			else if(k == "CRON_BATCH_THROTTLE_GROUP"sv)
-				this->cron_batch_throttle_group = v;
+				this->cron_batch_throttle_group = trim(v);
 			else if(k == "CRON_LOG_NAMESPACE"sv)
 				this->cron_log_namespace = v;
 			else if(k == "CRON_MAIL_SUCCESS"sv) {
@@ -1007,12 +1015,14 @@ struct Job {
 		if(!this->schedule.empty() && this->boot_delay)
 			if(!UPTIME || this->boot_delay > *UPTIME)
 				std::fprintf(into, "ExecStartPre=-%s %zu\n", BOOT_DELAY, this->boot_delay), have_startpre = true;
-		if(!this->cron_batch_throttle_group.empty())
-			std::fprintf(into, "ExecStartPre=!%s %.*s%*s%.*s\n", THROTTLE_GROUP, FORMAT_SV(this->cron_batch_throttle_group), !this->cron_batch_loadavg_below.empty(),
-			             "", FORMAT_SV(this->cron_batch_loadavg_below)),
-			    have_startpre = true;
-		else if(!this->cron_batch_loadavg_below.empty())
-			std::fprintf(into, "ExecStartPre=!%s %.*s\n", LOADAVG_DAM, FORMAT_SV(this->cron_batch_loadavg_below)), have_startpre = true;
+		if(!this->cron_batch_throttle_group.empty() || !this->cron_batch_loadavg_below.empty()) {
+			std::fprintf(into, "ExecStartPre=!%s", this->cron_batch_throttle_group.empty() ? LOADAVG_DAM : THROTTLE_GROUP);
+			for(auto && arg : {this->cron_batch_throttle_group, this->cron_batch_loadavg_below})
+				if(!arg.empty())
+					std::fputc(' ', into), exec_argument_write(arg, into);
+			std::fputc('\n', into);
+			have_startpre = true;
+		}
 		if(have_startpre)
 			std::fputs("TimeoutStartSec=infinity\n", into);
 		std::fprintf(into, "ExecStart=%.*s\n", FORMAT_SV(this->execstart));
@@ -1161,6 +1171,17 @@ static auto for_each_file(const char * dirname, F && cbk) -> void {
 						cbk(ent.d_name);
 			}
 	}
+}
+
+// write as one literal ExecStart*= argument: a bare ; would start a second command, and % and $ are expanded even if escaped
+static auto exec_argument_write(const std::string_view & arg, FILE * into) -> void {
+	for(auto c : arg)
+		if(is_ascii_alnum_dash_underscore(c) || c == '.')
+			std::fputc(c, into);
+		else if(c == '%' || c == '$')
+			std::fputc(c, into), std::fputc(c, into);
+		else
+			std::fprintf(into, "\\x%02hhx", c);
 }
 
 static auto environment_write(const std::map<std::string_view, std::string_view> & env, FILE * into) -> void {
