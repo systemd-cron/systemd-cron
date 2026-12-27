@@ -229,9 +229,9 @@ assert_dat() {  # file content testname
 	assert_key cron-crontab-dummy-19.service 'OnSuccess' 'cron-mail@%n:Success:nonempty:nometadata.service' test_cron_mail_format=no-metadata
 	assert_key cron-crontab-dummy-19.service 'OnFailure' 'cron-mail@%n:Failure:nometadata.service'          test_cron_mail_format=no-metadata
 	assert_ney cron-crontab-dummy-19.service 'TimeoutStartSec'                                              test_cron_mail_format=no-metadata
-	assert_key cron-crontab-dummy-20.service 'ExecStartPre'    '!/usr/libexec/systemd-cron/loadavg_dam  10 ' test_cron_batch_loadavg_below=10
+	assert_key cron-crontab-dummy-20.service 'ExecStartPre'    '!/usr/libexec/systemd-cron/loadavg_dam 10' test_cron_batch_loadavg_below=10
 	assert_key cron-crontab-dummy-20.service 'TimeoutStartSec' 'infinity'                                   test_cron_batch_loadavg_below=10
-	assert_key cron-crontab-dummy-21.service 'ExecStartPre'    '!/usr/libexec/systemd-cron/throttle_group grouper  10 ' test_cron_batch_throttle_group=grouper
+	assert_key cron-crontab-dummy-21.service 'ExecStartPre'    '!/usr/libexec/systemd-cron/throttle_group grouper 10' test_cron_batch_throttle_group=grouper
 	assert_key cron-crontab-dummy-21.service 'TimeoutStartSec' 'infinity'                                   test_cron_batch_throttle_group=grouper
 	assert_key cron-crontab-dummy-22.service 'ExecStartPre'    '!/usr/libexec/systemd-cron/throttle_group grouper'    test_cron_batch_throttle_group=
 	assert_key cron-crontab-dummy-22.service 'TimeoutStartSec' 'infinity'                                   test_cron_batch_throttle_group=
@@ -533,6 +533,21 @@ test_test_crontab_common
 	assert_key cron-crontab-dummy-4.service 'ExecStart' '"/bin/dash" -x /etc/out-shell/cron-crontab-dummy-4.sh' shell-double-quoted
 	assert_key cron-crontab-dummy-5.service 'ExecStart' "'/bin/dash' -x /etc/out-shell/cron-crontab-dummy-5.sh" shell-single-quoted
 	[ -e cron-crontab-dummy-6.service ] && { err=1; echo "shell-refused: $(grep -h '^Description' cron-crontab-dummy-[6-9]*.service) generated" >&2; }
+}
+
+{
+	# values are one literal argument: they can't add a second command
+	printf '%s\n' 'CRON_BATCH_THROTTLE_GROUP=a ; +/bin/b'  '1 2 3 4 5 dummy echo 0'  \
+	              'CRON_BATCH_LOADAVG_BELOW=1 ; +/bin/b'   '1 2 3 4 5 dummy echo 1'  \
+	              'CRON_BATCH_THROTTLE_GROUP=%h$A"\é'      \
+	              'CRON_BATCH_LOADAVG_BELOW=0.5'           '1 2 3 4 5 dummy echo 2'  > /etc/crontab
+
+	"$S_C_G" /etc/out-batch || { err=$?; echo "$S_C_G" /etc/out-batch = $err >&2; exit $err; }
+	cd /etc/out-batch || exit
+
+	assert_key cron-crontab-dummy-0.service 'ExecStartPre' '!/usr/libexec/systemd-cron/throttle_group a\x20\x3b\x20\x2b\x2fbin\x2fb'                    batch-group
+	assert_key cron-crontab-dummy-1.service 'ExecStartPre' '!/usr/libexec/systemd-cron/throttle_group a\x20\x3b\x20\x2b\x2fbin\x2fb 1\x20\x3b\x20\x2b\x2fbin\x2fb' batch-both
+	assert_key cron-crontab-dummy-2.service 'ExecStartPre' '!/usr/libexec/systemd-cron/throttle_group %%h$$A\x22\x5c\xc3\xa9 0.5'                       batch-special
 }
 
 exit $err
