@@ -6,7 +6,7 @@ v2.8.4 : 2026-12-27
                  meaning by systemd as of today.
                  GHSA-g5j2-vfqh-55gw
    Security Fix: take special care when a submitted crontab contains a \r or ';'
-                 GHSA-jxrm-mfc9-mp4m, GHSA-p3p2-r8r4-fh72, GHSA-9g79-479q-36gv
+                 GHSA-jxrm-mfc9-mp4m, GHSA-9g79-479q-36gv
 
    Thanks to Marc Schulz-Narres for the report and the patch.
 
